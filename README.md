@@ -130,6 +130,9 @@ Settings shows only what the daemon actually stores — download location, defau
 - Colour output respects `NO_COLOR` and `--no-color`. Use `--ascii` for plain text without symbols.
 - Exit codes: `0` success, `1` runtime error, `2` usage error.
 
+## Special Thanks
+Samaksh Kamboj - https://github.com/samakshkambxj/fetchline, the original project.
+
 ## Docs
 
 - `docs/ROADMAP.md` — milestone plan and current status
