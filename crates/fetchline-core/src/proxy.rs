@@ -1,4 +1,4 @@
-// Copyright 2026 Samaksh Kamboj - SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Leon Sony - SPDX-License-Identifier: Apache-2.0
 //! fetchline desktop shell: Tauri window plus thin invoke handlers.
 //! Every command builds a protocol request (docs/IPC.md) and forwards it
 //! to fetchlined over the Unix socket. No business logic lives here, so

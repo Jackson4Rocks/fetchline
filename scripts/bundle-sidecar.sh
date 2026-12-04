@@ -1,4 +1,4 @@
-# Copyright 2026 Samaksh Kamboj - SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Leon Sony - SPDX-License-Identifier: Apache-2.0
 #!/usr/bin/env bash
 # Stage fetchlined as a Tauri sidecar binary.
 # Used locally and in CI before `tauri build`.

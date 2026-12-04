@@ -1,4 +1,4 @@
-// Copyright 2026 Samaksh Kamboj - SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Leon Sony - SPDX-License-Identifier: Apache-2.0
 //! state.json v1: serialize, validate, completion check.
 
 use serde::{Deserialize, Serialize};

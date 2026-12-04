@@ -1,4 +1,4 @@
-// Copyright 2026 Samaksh Kamboj - SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Leon Sony - SPDX-License-Identifier: Apache-2.0
 //! Daemon transport: one JSON request per Unix-socket connection, with
 //! on-demand start-up for commands that need the daemon.
 

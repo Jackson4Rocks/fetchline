@@ -1,4 +1,4 @@
-// Copyright 2026 Samaksh Kamboj - SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Leon Sony - SPDX-License-Identifier: Apache-2.0
 //! Download categories and XDG-aware directories.
 //!
 //! Files land under `<downloads>/fetchline/<Category>/`. All functions take

@@ -1,4 +1,4 @@
-# Copyright 2026 Samaksh Kamboj - SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Leon Sony - SPDX-License-Identifier: Apache-2.0
 """Local Range-capable test server for M1 accept tests. Stdlib only.
 
 Usage:

@@ -1,4 +1,4 @@
-// Copyright 2026 Samaksh Kamboj - SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Leon Sony - SPDX-License-Identifier: Apache-2.0
 //! Token-bucket speed limiter shared across segment threads.
 //!
 //! `0` means unlimited. Bursts up to one full second of the rate.

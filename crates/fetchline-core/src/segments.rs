@@ -1,4 +1,4 @@
-// Copyright 2026 Samaksh Kamboj - SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Leon Sony - SPDX-License-Identifier: Apache-2.0
 //! Segment planner: split `total` bytes into 1..=16 ranges.
 
 /// A byte range `[start, end]` inclusive.

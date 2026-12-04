@@ -1,4 +1,4 @@
-// Copyright 2026 Samaksh Kamboj - SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Leon Sony - SPDX-License-Identifier: Apache-2.0
 //! fetchlined: queue daemon. Owns the SQLite store, runs up to
 //! `MAX_ACTIVE` transfers, serves the Unix-socket JSON protocol.
 

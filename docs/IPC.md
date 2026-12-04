@@ -1,4 +1,4 @@
-<!-- Copyright 2026 Samaksh Kamboj - SPDX-License-Identifier: Apache-2.0 -->
+<!-- Copyright 2026 Leon Sony - SPDX-License-Identifier: Apache-2.0 -->
 # IPC envelope (Unix socket)
 
 Path: `~/.local/share/fetchline/control.sock` (mode `0600`).

@@ -1,4 +1,4 @@
-// Copyright 2026 Samaksh Kamboj - SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Leon Sony - SPDX-License-Identifier: Apache-2.0
 // fetchline desktop window: views, rendering, dialogs, settings.
 //
 // Everything on screen comes from the daemon through `window.fetchline`

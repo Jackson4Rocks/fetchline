@@ -1,4 +1,4 @@
-// Copyright 2026 Samaksh Kamboj - SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Leon Sony - SPDX-License-Identifier: Apache-2.0
 //! Terminal presentation: colour, width and character set.
 //!
 //! One palette shared with the desktop application. Colours degrade in
