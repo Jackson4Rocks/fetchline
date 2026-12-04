@@ -13,6 +13,17 @@ pub struct ProbeResult {
     pub filename: String,
 }
 
+/// Host part of a URL for display (`cdn.example.com`). Empty string when
+/// no authority can be found — callers show `?` instead.
+pub fn domain_of(url: &str) -> String {
+    let after_scheme = url.split_once("://").map(|(_, rest)| rest).unwrap_or(url);
+    let authority = after_scheme.split(['/', '?', '#']).next().unwrap_or("");
+    // Strip userinfo and port.
+    let host = authority.rsplit('@').next().unwrap_or(authority);
+    let host = host.split(':').next().unwrap_or(host);
+    host.to_string()
+}
+
 /// Infer a filename from a URL path. Falls back to `download.bin`.
 pub fn filename_from_url(url: &str) -> String {
     let path = url.split(['?', '#']).next().unwrap_or(url);
@@ -73,6 +84,14 @@ fn hex(b: u8) -> Option<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn domain_parsing() {
+        assert_eq!(domain_of("https://cdn.example.com/f.zip"), "cdn.example.com");
+        assert_eq!(domain_of("http://user:pw@x.dev:8080/a/b?q=1"), "x.dev");
+        assert_eq!(domain_of("https://example.com"), "example.com");
+        assert_eq!(domain_of("not a url"), "not a url");
+    }
 
     #[test]
     fn url_filename_basics() {

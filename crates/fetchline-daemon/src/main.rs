@@ -8,19 +8,35 @@ use std::os::unix::fs::PermissionsExt;
 use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use fetchline_core::download::{CANCELLED, Control, Engine, PAUSED, state_path_for};
 use fetchline_core::ipc::{self, MAX_MESSAGE};
 use fetchline_core::library;
+use fetchline_core::probe::domain_of;
 use fetchline_core::store::{self, Store};
 
 const MAX_ACTIVE: usize = 3;
+
+/// Rolling throughput sample for one active transfer (bytes/sec, EMA).
+#[derive(Clone, Copy)]
+struct Speed {
+    bytes: u64,
+    at: Instant,
+    bps: f64,
+}
+
+/// Settings the daemon understands. Anything else is rejected so a
+/// misbehaving client cannot poison the settings table.
+const SETTING_KEYS: &[&str] = &["download_dir", "connections", "speed_limit_bps"];
 
 struct Daemon {
     db: PathBuf,
     controls: Mutex<HashMap<i64, Arc<Control>>>,
     shutdown: Mutex<bool>,
+    speeds: Mutex<HashMap<i64, Speed>>,
+    /// Process start, for the uptime shown on the About screen.
+    started: Instant,
 }
 
 impl Daemon {
@@ -32,12 +48,27 @@ impl Daemon {
         self.controls.lock().unwrap().len()
     }
 
+    /// Persisted setting, `None` when unset or blank (blank = cleared).
+    fn setting(&self, key: &str) -> Option<String> {
+        self.store()
+            .ok()
+            .and_then(|s| s.setting_get(key).ok())
+            .flatten()
+            .map(|v| v.trim().to_string())
+            .filter(|v| !v.is_empty())
+    }
+
     fn handle(&self, req: serde_json::Value) -> serde_json::Value {
         let action = req.get("action").and_then(|v| v.as_str()).unwrap_or("");
         match action {
             "add" => self.add(&req),
             "list" => self.list(&req),
             "status" => self.status(&req),
+            "detail" => self.detail(&req),
+            "probe" => self.probe(&req),
+            "settings" => self.settings(),
+            "set_setting" => self.set_setting(&req),
+            "about" => self.about(),
             "pause" => self.pause(&req),
             "resume" => self.resume(&req),
             "cancel" => self.cancel(&req),
@@ -57,12 +88,32 @@ impl Daemon {
             Some(u) if u.starts_with("http://") || u.starts_with("https://") => u,
             _ => return err("url must start with http:// or https://"),
         };
+        // Falls back to the persisted default when the client omits it.
         let connections = req
             .get("connections")
             .and_then(|v| v.as_u64())
+            .or_else(|| self.setting("connections").and_then(|v| v.parse().ok()))
             .unwrap_or(8)
             .clamp(1, 16);
         let scheduled_at = req.get("scheduled_at").and_then(|v| v.as_i64());
+        let sha256 = match req.get("sha256").and_then(|v| v.as_str()) {
+            Some(s) if !s.is_empty() => match validate_sha256(s) {
+                Ok(h) => Some(h),
+                Err(e) => return err(&e),
+            },
+            _ => None,
+        };
+        let filename_override = req
+            .get("filename")
+            .and_then(|v| v.as_str())
+            .and_then(library::sanitize_filename);
+        let category = match req.get("category").and_then(|v| v.as_str()) {
+            Some(c) if !c.is_empty() => match valid_category(c) {
+                true => Some(c.to_string()),
+                false => return err("unknown category"),
+            },
+            _ => None,
+        };
         let store = match self.store() {
             Ok(s) => s,
             Err(e) => return err(&e),
@@ -86,10 +137,27 @@ impl Daemon {
             Err(e) => return err(&e),
         };
         let base = match req.get("dir").and_then(|v| v.as_str()) {
-            Some(d) => PathBuf::from(d),
-            None => library::download_base(&home),
+            Some(d) => {
+                if !Path::new(d).is_absolute() {
+                    return err("destination must be an absolute path");
+                }
+                PathBuf::from(d)
+            }
+            None => self
+                .setting("download_dir")
+                .map(PathBuf::from)
+                .unwrap_or_else(|| library::download_base(&home)),
         };
-        let output = library::resolve_output(&base, &probe.filename);
+        // Client-supplied names are untrusted; fall back to the header,
+        // then the URL, then a fixed name.
+        let filename = filename_override
+            .or_else(|| library::sanitize_filename(&probe.filename))
+            .or_else(|| library::sanitize_filename(&fetchline_core::probe::filename_from_url(url)))
+            .unwrap_or_else(|| "download.bin".to_string());
+        let output = match &category {
+            Some(c) => library::resolve_in(&base.join(library::APP_DIR).join(c), &filename),
+            None => library::resolve_output(&base, &filename),
+        };
         if let Some(parent) = output.parent() {
             if std::fs::create_dir_all(parent).is_err() {
                 return err("cannot create download directory");
@@ -98,11 +166,141 @@ impl Daemon {
         match store.add(
             url,
             &output.to_string_lossy(),
-            &probe.filename,
+            &filename,
             connections,
             scheduled_at,
+            sha256.as_deref(),
         ) {
             Ok(id) => serde_json::json!({"ok": true, "id": id}),
+            Err(e) => err(&e),
+        }
+    }
+
+    /// HEAD probe on demand: the CLI and the add dialog use this to show
+    /// the real filename and size before anything is queued.
+    fn probe(&self, req: &serde_json::Value) -> serde_json::Value {
+        let url = match req.get("url").and_then(|v| v.as_str()) {
+            Some(u) if u.starts_with("http://") || u.starts_with("https://") => u,
+            _ => return err("url must start with http:// or https://"),
+        };
+        let engine = match Engine::new() {
+            Ok(e) => e,
+            Err(e) => return err(&e),
+        };
+        match engine.probe(url) {
+            Ok(p) => serde_json::json!({
+                "ok": true,
+                "probe": {
+                    "filename": p.filename,
+                    "totalBytes": p.total_bytes,
+                    "supportsRanges": p.supports_ranges,
+                    "etag": p.etag,
+                    "domain": domain_of(url),
+                }
+            }),
+            Err(e) => err(&e),
+        }
+    }
+
+    /// One transfer in full: row, per-segment progress from `state.json`.
+    fn detail(&self, req: &serde_json::Value) -> serde_json::Value {
+        let id = match req.get("id").and_then(|v| v.as_i64()) {
+            Some(i) => i,
+            None => return err("missing id"),
+        };
+        let row = match self.store().and_then(|s| s.get(id)) {
+            Ok(Some(d)) => d,
+            Ok(None) => return err("unknown download id"),
+            Err(e) => return err(&e),
+        };
+        let sp = state_path_for(Path::new(&row.output));
+        let mut segments = Vec::new();
+        let mut has_state = false;
+        if let Ok(raw) = std::fs::read_to_string(&sp) {
+            if let Ok(st) = serde_json::from_str::<fetchline_core::state::DownloadState>(&raw) {
+                has_state = true;
+                segments = st
+                    .segments
+                    .iter()
+                    .map(|s| {
+                        serde_json::json!({
+                            "index": s.index,
+                            "start": s.start,
+                            "end": s.end,
+                            "total": s.end.saturating_sub(s.start) + 1,
+                            "done": s.done,
+                        })
+                    })
+                    .collect();
+            }
+        }
+        serde_json::json!({
+            "ok": true,
+            "download": self.row_json(&row),
+            "segments": segments,
+            "hasState": has_state,
+        })
+    }
+
+    fn settings(&self) -> serde_json::Value {
+        let store = match self.store() {
+            Ok(s) => s,
+            Err(e) => return err(&e),
+        };
+        let get = |k: &str| store.setting_get(k).ok().flatten().filter(|v| !v.is_empty());
+        serde_json::json!({
+            "ok": true,
+            "settings": {
+                "downloadDir": get("download_dir"),
+                "connections": get("connections").and_then(|v| v.parse::<u64>().ok()),
+                "speedLimitBps": get("speed_limit_bps").and_then(|v| v.parse::<u64>().ok()).unwrap_or(0),
+            }
+        })
+    }
+
+    fn about(&self) -> serde_json::Value {
+        serde_json::json!({
+            "ok": true,
+            "app": "fetchline",
+            "version": env!("CARGO_PKG_VERSION"),
+            "os": std::env::consts::OS,
+            "arch": std::env::consts::ARCH,
+        })
+    }
+
+    fn set_setting(&self, req: &serde_json::Value) -> serde_json::Value {
+        let key = match req.get("key").and_then(|v| v.as_str()) {
+            Some(k) if SETTING_KEYS.contains(&k) => k,
+            _ => return err("unknown setting"),
+        };
+        let value = match req.get("value").and_then(|v| v.as_str()) {
+            Some(v) => v.trim(),
+            None => return err("missing value"),
+        };
+        match key {
+            "download_dir" => {
+                if !value.is_empty() && !Path::new(value).is_absolute() {
+                    return err("download location must be an absolute path");
+                }
+            }
+            "connections" => {
+                if value
+                    .parse::<u64>()
+                    .map(|n| !(1..=16).contains(&n))
+                    .unwrap_or(true)
+                {
+                    return err("connections must be between 1 and 16");
+                }
+            }
+            "speed_limit_bps" => {
+                if value.parse::<u64>().is_err() {
+                    return err("speed limit must be bytes per second");
+                }
+            }
+            _ => {}
+        }
+        match self.store().and_then(|s| s.setting_set(key, value)) {
+            Ok(()) => ok(),
             Err(e) => err(&e),
         }
     }
@@ -110,7 +308,10 @@ impl Daemon {
     fn list(&self, req: &serde_json::Value) -> serde_json::Value {
         let status = req.get("status").and_then(|v| v.as_str());
         match self.store().and_then(|s| s.list(status)) {
-            Ok(rows) => serde_json::json!({"ok": true, "downloads": rows.iter().map(row_json).collect::<Vec<_>>()}),
+            Ok(rows) => {
+                let items: Vec<_> = rows.iter().map(|r| self.row_json(r)).collect();
+                serde_json::json!({"ok": true, "downloads": items})
+            }
             Err(e) => err(&e),
         }
     }
@@ -121,7 +322,7 @@ impl Daemon {
             None => return err("missing id"),
         };
         match self.store().and_then(|s| s.get(id)) {
-            Ok(Some(d)) => serde_json::json!({"ok": true, "download": row_json(&d)}),
+            Ok(Some(d)) => serde_json::json!({"ok": true, "download": self.row_json(&d)}),
             Ok(None) => err("unknown download id"),
             Err(e) => err(&e),
         }
@@ -244,17 +445,21 @@ impl Daemon {
         // Progress: read each active transfer's state.json into the store.
         let ids: Vec<i64> = daemon.controls.lock().unwrap().keys().copied().collect();
         if let Ok(store) = daemon.store() {
-            for id in ids {
+            let mut speeds = daemon.speeds.lock().unwrap();
+            for id in ids.iter().copied() {
                 if let Ok(Some(row)) = store.get(id) {
                     let sp = state_path_for(Path::new(&row.output));
                     if let Ok(raw) = std::fs::read_to_string(&sp) {
                         if let Ok(st) = serde_json::from_str::<fetchline_core::state::DownloadState>(&raw) {
                             let done: u64 = st.segments.iter().map(|s| s.done).sum();
                             let _ = store.set_progress(id, done, st.total_bytes);
+                            record_speed(&mut speeds, id, done);
                         }
                     }
                 }
             }
+            // Finished transfers have no throughput.
+            speeds.retain(|id, _| ids.contains(id));
         }
         // Schedule: fill free worker slots with due rows.
         while daemon.active_count() < MAX_ACTIVE {
@@ -302,13 +507,20 @@ fn run_transfer(daemon: &Arc<Daemon>, id: i64, ctrl: &Arc<Control>) -> Result<()
     let store = daemon.store()?;
     let row = store.get(id)?.ok_or("download vanished")?;
     let output = PathBuf::from(&row.output);
-    let mut engine = Engine::new()?;
+    let limit: u64 = store
+        .setting_get("speed_limit_bps")
+        .ok()
+        .flatten()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(0);
+    let mut engine = Engine::with_speed_limit(limit)?;
     engine.with_control(ctrl.clone());
     let sp = state_path_for(&output);
+    let sha = row.sha256.as_deref();
     if sp.exists() {
-        engine.resume(&sp)?;
+        engine.resume(&sp, sha)?;
     } else {
-        engine.download(&row.url, &output, row.connections, None)?;
+        engine.download(&row.url, &output, row.connections, sha)?;
     }
     // Final progress sync so completed rows show full totals.
     if let Ok(meta) = std::fs::metadata(&output) {
@@ -323,19 +535,71 @@ fn cleanup_files(output: &str) {
     let _ = std::fs::remove_file(state_path_for(out));
 }
 
-fn row_json(d: &store::Download) -> serde_json::Value {
-    serde_json::json!({
-        "id": d.id,
-        "url": d.url,
-        "output": d.output,
-        "filename": d.filename,
-        "status": d.status,
-        "totalBytes": d.total_bytes,
-        "downloadedBytes": d.downloaded_bytes,
-        "connections": d.connections,
-        "error": d.error,
-        "scheduledAt": d.scheduled_at,
-    })
+impl Daemon {
+    /// Row as the wire sees it: state, progress, live throughput and the
+    /// two fields clients derive for display (source host, category).
+    fn row_json(&self, d: &store::Download) -> serde_json::Value {
+        let bps = self
+            .speeds
+            .lock()
+            .unwrap()
+            .get(&d.id)
+            .map(|s| s.bps)
+            .unwrap_or(0.0);
+        serde_json::json!({
+            "id": d.id,
+            "url": d.url,
+            "output": d.output,
+            "filename": d.filename,
+            "status": d.status,
+            "totalBytes": d.total_bytes,
+            "downloadedBytes": d.downloaded_bytes,
+            "connections": d.connections,
+            "error": d.error,
+            "scheduledAt": d.scheduled_at,
+            "speedBps": bps,
+            "domain": domain_of(&d.url),
+            "category": library::category_for(&d.filename),
+            "sha256": d.sha256,
+        })
+    }
+}
+
+/// Exponential-ish smoothing of observed throughput. Called from the
+/// scheduler tick with the current transferred byte count.
+fn record_speed(map: &mut HashMap<i64, Speed>, id: i64, done: u64) {
+    let now = Instant::now();
+    match map.get_mut(&id) {
+        Some(s) => {
+            let dt = now.duration_since(s.at).as_secs_f64();
+            if dt >= 0.2 {
+                let inst = done.saturating_sub(s.bytes) as f64 / dt;
+                s.bps = if s.bps <= 0.0 { inst } else { s.bps * 0.6 + inst * 0.4 };
+                s.bytes = done;
+                s.at = now;
+            }
+        }
+        None => {
+            map.insert(id, Speed { bytes: done, at: now, bps: 0.0 });
+        }
+    }
+}
+
+/// Categories accepted from a client; mirrors `library::category_for`.
+fn valid_category(name: &str) -> bool {
+    matches!(
+        name,
+        "Video" | "Music" | "Images" | "Documents" | "Applications" | "Archives" | "ISO" | "Other"
+    )
+}
+
+fn validate_sha256(value: &str) -> Result<String, String> {
+    let v = value.trim().to_ascii_lowercase();
+    if v.len() == 64 && v.bytes().all(|b| b.is_ascii_hexdigit()) {
+        Ok(v)
+    } else {
+        Err("sha256 must be 64 hex characters".into())
+    }
 }
 
 fn ok() -> serde_json::Value {
@@ -372,6 +636,8 @@ fn run() -> Result<(), String> {
         db: ipc::db_path(&data_dir),
         controls: Mutex::new(HashMap::new()),
         shutdown: Mutex::new(false),
+        speeds: Mutex::new(HashMap::new()),
+        started: Instant::now(),
     });
 
     loop {

@@ -1,146 +1,502 @@
-<!-- Copyright 2026 Samaksh Kamboj - SPDX-License-Identifier: Apache-2.0 -->
 <!doctype html>
-<html lang="en" data-theme="system">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>fetchline</title>
-<link rel="stylesheet" href="tokens.css">
-<link rel="stylesheet" href="main.css">
-</head>
-<body>
-<div class="app">
-  <nav class="rail" aria-label="Primary">
-    <button class="rail-fab" id="fab-add" title="Add download" aria-label="Add download">
-      <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
-    </button>
-    <button class="rail-item is-active" data-view="downloads">
-      <span class="rail-pill"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg></span>
-      <span>Downloads</span>
-    </button>
-    <button class="rail-item" data-view="scheduled">
-      <span class="rail-pill"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg></span>
-      <span>Scheduled</span>
-    </button>
-    <button class="rail-item" data-view="finished">
-      <span class="rail-pill"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11l-8.5 8.5a2.1 2.1 0 0 1-3-3L15 12"/><path d="M15 12L5.5 2.5a2.1 2.1 0 0 0-3 3L12 15"/></svg></span>
-      <span>Finished</span>
-    </button>
-    <div class="rail-spacer"></div>
-    <button class="rail-item" data-view="settings">
-      <span class="rail-pill"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.9 2.9l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.2a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.9-2.9l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.2a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.9-2.9l.1.1a1.7 1.7 0 0 0 1.9.3h0a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.2a1.7 1.7 0 0 0 1 1.5h0a1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.9 2.9l-.1.1a1.7 1.7 0 0 0-.3 1.9v0a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.2a1.7 1.7 0 0 0-1.5 1z"/></svg></span>
-      <span>Settings</span>
-    </button>
-    <button class="icon-btn" id="theme-toggle" title="Theme: system" aria-label="Cycle theme">
-      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
-    </button>
-  </nav>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Fetchline</title>
+    <link rel="stylesheet" href="tokens.css" />
+    <link rel="stylesheet" href="material.css" />
+    <link rel="stylesheet" href="main.css" />
+  </head>
+  <body data-scheme="dark" data-accent="default">
+    <!-- Material icon sprite (Apache-2.0 paths) -->
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <defs>
+        <symbol id="i-home" viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></symbol>
+        <symbol id="i-download" viewBox="0 0 24 24"><path d="M11 4h2v11h3l-4 5-4-5h3V4z"/></symbol>
+        <symbol id="i-list" viewBox="0 0 24 24"><path d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z"/></symbol>
+        <symbol id="i-active" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></symbol>
+        <symbol id="i-queued" viewBox="0 0 24 24"><path d="M11 7h2v2h-2zm0 4h2v2h-2zm0 4h2v2h-2zM6.5 5C4 5 2 7 2 9.5S4 14 6.5 14 11 12 11 9.5 9 5 6.5 5zm11 0C15 5 13 7 13 9.5s2 4.5 4.5 4.5S22 12 22 9.5 19.5 5 17.5 5zM6.5 16C4 16 2 18 2 20.5S4 25 6.5 25h11c2.5 0 4.5-2 4.5-4.5S20 16 17.5 16h-4c-1 0-1.9.3-2.6.9-.4-.6-1-1-1.7-1.4-.7.4-1.4.7-2.2.9h-1.5c-.5-.7-1-1.4-1.6-2h1z" transform="translate(0 -2)"/></symbol>
+        <symbol id="i-completed" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></symbol>
+        <symbol id="i-failed" viewBox="0 0 24 24"><path d="M11 15h2v2h-2zm0-8h2v6h-2zm.99-5C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8z"/></symbol>
+        <symbol id="i-category" viewBox="0 0 24 24"><path d="M4 4h7v7H4V4zm9 0h7v7h-7V4zM4 13h7v7H4v-7zm9 0h7v7h-7v-7z"/></symbol>
+        <symbol id="i-settings" viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/></symbol>
+        <symbol id="i-search" viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></symbol>
+        <symbol id="i-add" viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></symbol>
+        <symbol id="i-pause" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></symbol>
+        <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></symbol>
+        <symbol id="i-close" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></symbol>
+        <symbol id="i-retry" viewBox="0 0 24 24"><path d="M17.65 6.35A7.96 7.96 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></symbol>
+        <symbol id="i-trash" viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></symbol>
+        <symbol id="i-info" viewBox="0 0 24 24"><path d="M11 7h2v2h-2zm0 4h2v6h-2zm1-9C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z"/></symbol>
+        <symbol id="i-link" viewBox="0 0 24 24"><path d="M3.9 12a3.1 3.1 0 0 1 3.1-3.1h4V7H7a5 5 0 0 0 0 10h4v-1.9H7A3.1 3.1 0 0 1 3.9 12zM8 13h8v-2H8v2zm9-6h-4v1.9h4a3.1 3.1 0 0 1 0 6.2h-4V17h4a5 5 0 0 0 0-10z"/></symbol>
+        <symbol id="i-storage" viewBox="0 0 24 24"><path d="M2 20h20v-4H2v4zm2-3h2v2H4v-2zM2 4v4h20V4H2zm4 3H4V5h2v2zm-4 7h20v-4H2v4zm2-3h2v2H4v-2z"/></symbol>
+        <symbol id="i-speed" viewBox="0 0 24 24"><path d="M20.38 8.57l-1.23 1.85a8 8 0 0 1-.22 7.58H5.07A8 8 0 0 1 15.58 6.85l1.85-1.23A10 10 0 0 0 3.35 19a2 2 0 0 0 1.72 1h13.85a2 2 0 0 0 1.74-1 10 10 0 0 0-.27-10.44zm-9.79 6.84a2 2 0 0 0 2.83 0l5.66-8.49-8.49 5.66a2 2 0 0 0 0 2.83z"/></symbol>
+        <symbol id="i-tune" viewBox="0 0 24 24"><path d="M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z"/></symbol>
+        <symbol id="i-bell" viewBox="0 0 24 24"><path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.63-5.64-4.5-6.32V4a1.5 1.5 0 0 0-3 0v.68C7.64 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/></symbol>
+        <symbol id="i-palette" viewBox="0 0 24 24"><path d="M12 3a9 9 0 0 0 0 18c.83 0 1.5-.67 1.5-1.5 0-.39-.15-.74-.39-1.01-.23-.26-.38-.61-.38-.99 0-.83.67-1.5 1.5-1.5H16a5 5 0 0 0 5-5c0-4.42-4.03-8-9-8zm-5.5 9a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm3-4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm5 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm3 4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z"/></symbol>
+        <symbol id="i-power" viewBox="0 0 24 24"><path d="M13 3h-2v10h2V3zm4.83 2.17-1.42 1.42C17.99 7.86 19 9.81 19 12a7 7 0 0 1-14 0c0-2.19 1.01-4.14 2.58-5.42L6.17 5.17A8.97 8.97 0 0 0 3 12a9 9 0 0 0 18 0c0-2.74-1.23-5.18-3.17-6.83z"/></symbol>
+        <symbol id="i-arrow-back" viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></symbol>
+        <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="M16.59 8.59 12 13.17 7.41 8.59 6 10l6 6 6-6z"/></symbol>
+        <symbol id="i-movie" viewBox="0 0 24 24"><path d="M18 4l2 4h-3l-2-4h-2l2 4h-3l-2-4H8l2 4H7L5 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V4h-4z"/></symbol>
+        <symbol id="i-image" viewBox="0 0 24 24"><path d="M21 19V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></symbol>
+        <symbol id="i-music" viewBox="0 0 24 24"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/></symbol>
+        <symbol id="i-article" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></symbol>
+        <symbol id="i-apps" viewBox="0 0 24 24"><path d="M4 8h4V4H4v4zm6 12h4v-4h-4v4zm-6 0h4v-4H4v4zm0-6h4v-4H4v4zm6 0h4v-4h-4v4zm6-10v4h4V4h-4zm-6 4h4V4h-4v4zm6 6h4v-4h-4v4zm0 6h4v-4h-4v4z"/></symbol>
+        <symbol id="i-archive" viewBox="0 0 24 24"><path d="M20.54 5.23 19.15 3.55A1.5 1.5 0 0 0 18 3H6c-.47 0-.88.21-1.16.55L3.46 5.23A2 2 0 0 0 3 6.5V19a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6.5c0-.48-.17-.93-.46-1.27zM12 17.5 6.5 12H10v-2h4v2h3.5L12 17.5zM5.12 5l.81-1h12l.94 1H5.12z"/></symbol>
+        <symbol id="i-disc" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16zm0-14a6 6 0 1 0 0 12 6 6 0 0 0 0-12zm0 10a4 4 0 1 1 0-8 4 4 0 0 1 0 8z"/></symbol>
+        <symbol id="i-package" viewBox="0 0 24 24"><path d="M20 2H4a2 2 0 0 0-2 2v3.01c0 .72.43 1.34 1 1.69V20a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8.7c.57-.35 1-.97 1-1.69V4a2 2 0 0 0-2-2zm-5 12H9v-2h6v2zm5-7H4V4h16v3z"/></symbol>
+        <symbol id="i-folder" viewBox="0 0 24 24"><path d="M10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8l-2-2z"/></symbol>
+        <symbol id="i-clock" viewBox="0 0 24 24"><path d="M11.99 2A10 10 0 1 0 22 12a10 10 0 0 0-10.01-10zm.5 13H11v-6l4.75 2.85.75-1.23-5.5-3.27V15z" transform="translate(-1 0)"/></symbol>
+        <symbol id="i-warning" viewBox="0 0 24 24"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></symbol>
+        <symbol id="i-check" viewBox="0 0 24 24"><path d="M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></symbol>
+        <symbol id="i-lock" viewBox="0 0 24 24"><path d="M18 8h-1V6A5 5 0 0 0 7 6v2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2zM9 6a3 3 0 0 1 6 0v2H9V6z"/></symbol>
+      </defs>
+    </svg>
 
-  <div class="content">
-    <header class="topbar">
-      <h1 id="view-title">Downloads</h1>
-      <label class="search">
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
-        <input id="search" type="search" placeholder="Search downloads" aria-label="Search downloads">
-      </label>
-    </header>
-
-    <main>
-      <section class="view is-visible" id="view-downloads">
-        <div class="stats-row">
-          <div class="stat-card"><span class="stat-num" id="stat-active">0</span><span class="stat-label">Active</span></div>
-          <div class="stat-card"><span class="stat-num" id="stat-queued">0</span><span class="stat-label">Queued</span></div>
-          <div class="stat-card"><span class="stat-num" id="stat-speed">0 B/s</span><span class="stat-label">Speed</span></div>
+    <div id="app">
+      <!-- Navigation rail (becomes a bottom bar on narrow windows) -->
+      <nav class="rail" aria-label="Primary">
+        <div class="brand">
+          <span class="brand-mark"><svg class="ic"><use href="#i-download"/></svg></span>
+          <span class="brand-name">Fetchline</span>
         </div>
-        <div class="card-list" id="card-list"></div>
-        <div class="empty" id="empty-downloads" hidden>
-          <div class="empty-shape"></div>
-          <p class="empty-title">Nothing here yet</p>
-          <p class="empty-sub">Hit + to queue your first download</p>
-        </div>
-      </section>
 
-      <section class="view" id="view-scheduled">
-        <div class="card-list" id="card-scheduled"></div>
-        <div class="empty" id="empty-scheduled">
-          <div class="empty-shape"></div>
-          <p class="empty-title">No scheduled downloads</p>
-          <p class="empty-sub">Add a URL with a future start time</p>
-        </div>
-      </section>
+        <button class="nav-item" data-view="home" aria-current="page" type="button">
+          <span class="nav-ind"><svg class="ic"><use href="#i-home"/></svg></span>
+          <span class="nav-label">Home</span>
+        </button>
+        <button class="nav-item" data-view="all" type="button">
+          <span class="nav-ind"><svg class="ic"><use href="#i-list"/></svg></span>
+          <span class="nav-label">All</span>
+          <span class="nav-badge" data-badge="all" hidden></span>
+        </button>
+        <button class="nav-item" data-view="active" type="button">
+          <span class="nav-ind"><svg class="ic"><use href="#i-active"/></svg></span>
+          <span class="nav-label">Active</span>
+          <span class="nav-badge" data-badge="active" hidden></span>
+        </button>
+        <button class="nav-item" data-view="queued" type="button">
+          <span class="nav-ind"><svg class="ic"><use href="#i-queued"/></svg></span>
+          <span class="nav-label">Queued</span>
+          <span class="nav-badge" data-badge="queued" hidden></span>
+        </button>
+        <button class="nav-item" data-view="completed" type="button">
+          <span class="nav-ind"><svg class="ic"><use href="#i-completed"/></svg></span>
+          <span class="nav-label">Done</span>
+        </button>
+        <button class="nav-item" data-view="failed" type="button">
+          <span class="nav-ind"><svg class="ic"><use href="#i-failed"/></svg></span>
+          <span class="nav-label">Failed</span>
+          <span class="nav-badge" data-badge="failed" hidden></span>
+        </button>
+        <button class="nav-item" data-view="categories" type="button">
+          <span class="nav-ind"><svg class="ic"><use href="#i-category"/></svg></span>
+          <span class="nav-label">Categories</span>
+        </button>
 
-      <section class="view" id="view-finished">
-        <div class="card-list" id="card-finished"></div>
-        <div class="empty" id="empty-finished">
-          <div class="empty-shape"></div>
-          <p class="empty-title">Nothing finished</p>
-          <p class="empty-sub">Completed downloads land here</p>
-        </div>
-      </section>
+        <span class="nav-spacer"></span>
 
-      <section class="view" id="view-settings">
-        <div class="settings-card">
-          <h2>Transfers</h2>
-          <label class="setting-row">
-            <span>Connections per file</span>
-            <span class="segmented" id="seg-connections">
-              <button data-v="1">1</button><button data-v="4">4</button><button data-v="8" class="is-on">8</button><button data-v="16">16</button>
+        <button class="nav-item" data-view="settings" type="button">
+          <span class="nav-ind"><svg class="ic"><use href="#i-settings"/></svg></span>
+          <span class="nav-label">Settings</span>
+        </button>
+      </nav>
+
+      <main>
+        <!-- Top app bar -->
+        <header class="appbar">
+          <div class="appbar-titles">
+            <h1 class="title-l" id="view-title">Home</h1>
+            <p class="subtitle" id="view-sub">Loading queue…</p>
+          </div>
+          <div class="appbar-actions">
+            <label class="search">
+              <svg class="ic" aria-hidden="true"><use href="#i-search"/></svg>
+              <input id="search" type="search" placeholder="Search downloads" aria-label="Search downloads" />
+            </label>
+            <button class="btn btn-filled btn-primary-xl" id="btn-add" type="button">
+              <svg class="ic" aria-hidden="true"><use href="#i-add"/></svg>
+              Add download
+            </button>
+          </div>
+        </header>
+
+        <div class="banner" id="banner" hidden role="status">
+          <svg class="ic" aria-hidden="true"><use href="#i-warning"/></svg>
+          <div>
+            <strong>Backend unavailable</strong>
+            <span id="banner-hint">Start <code>fetchlined</code>, then retry.</span>
+          </div>
+          <button class="btn btn-tonal" id="banner-retry" type="button">Retry</button>
+        </div>
+
+        <!-- ============================ HOME ============================ -->
+        <section class="view" id="view-home" aria-label="Home">
+          <div class="home-grid">
+            <div>
+              <div class="hero">
+                <div class="hero-kicker">Fetchline</div>
+                <h2 class="hero-title" id="hero-title">Your queue</h2>
+                <p class="hero-sub" id="hero-sub">
+                  Segmented transfers, one daemon, no surprises.
+                </p>
+
+                <div class="hero-rate">
+                  <span class="value" id="hero-speed">—</span>
+                  <span class="unit" id="hero-speed-unit">MiB/s</span>
+                  <span class="label">Total throughput</span>
+                </div>
+                <div class="hero-meter">
+                  <div class="m-progress" id="hero-meter">
+                    <div class="m-progress-fill" id="hero-meter-fill" style="width: 0%"></div>
+                  </div>
+                </div>
+
+                <div class="hero-actions">
+                  <button class="btn btn-filled btn-primary-xl" id="hero-add" type="button">
+                    <svg class="ic" aria-hidden="true"><use href="#i-add"/></svg>
+                    Add download
+                  </button>
+                  <button class="btn btn-tonal" data-goto="all" type="button">Browse library</button>
+                </div>
+              </div>
+
+              <div class="stats" id="home-stats"></div>
+
+              <div class="section-head">
+                <h2>In progress</h2>
+                <span class="meta" id="home-active-meta"></span>
+                <button class="link" data-goto="active" type="button">See all</button>
+              </div>
+              <div class="m-list home-list" id="home-active"></div>
+
+              <div class="section-head">
+                <h2>Recently completed</h2>
+                <span class="meta" id="home-done-meta"></span>
+                <button class="link" data-goto="completed" type="button">See all</button>
+              </div>
+              <div class="m-list home-list" id="home-done"></div>
+
+              <div class="section-head" id="home-fail-head" hidden>
+                <h2>Needs attention</h2>
+                <span class="meta" id="home-fail-meta"></span>
+                <button class="link" data-goto="failed" type="button">See all</button>
+              </div>
+              <div class="m-list home-list" id="home-fail"></div>
+            </div>
+
+            <aside class="home-side">
+              <div class="queue-card">
+                <div class="card-label">Queue</div>
+                <div class="queue-rows" id="queue-rows"></div>
+                <div class="queue-legend">
+                  <svg class="ic" style="width:16px;height:16px" aria-hidden="true"><use href="#i-info"/></svg>
+                  <span id="queue-legend">Scheduler keeps up to 3 transfers running.</span>
+                </div>
+              </div>
+
+              <div class="cap-card">
+                <div class="card-label">Transfer slots</div>
+                <div class="cap-dots" id="cap-dots"></div>
+                <div class="queue-legend">
+                  <span id="cap-legend">0 of 3 slots busy</span>
+                </div>
+              </div>
+
+              <div class="card card-outlined">
+                <div class="card-label">Daemon</div>
+                <div class="queue-rows" id="daemon-rows"></div>
+              </div>
+            </aside>
+          </div>
+        </section>
+
+        <!-- ======================= LIST VIEWS ============================ -->
+        <section class="view" id="view-all" hidden aria-label="All downloads"></section>
+        <section class="view" id="view-active" hidden aria-label="Active"></section>
+        <section class="view" id="view-queued" hidden aria-label="Queued"></section>
+        <section class="view" id="view-completed" hidden aria-label="Completed"></section>
+        <section class="view" id="view-failed" hidden aria-label="Failed"></section>
+
+        <!-- ======================== CATEGORIES ========================== -->
+        <section class="view" id="view-categories" hidden aria-label="Categories">
+          <div class="section-head" style="margin-top: 8px">
+            <h2>Categories</h2>
+            <span class="meta" id="cat-meta"></span>
+          </div>
+          <div class="m-list" id="cat-list"></div>
+        </section>
+
+        <!-- ========================== SETTINGS =========================== -->
+        <section class="view" id="view-settings" hidden aria-label="Settings">
+          <div class="settings">
+            <section class="settings-group">
+              <h3>Downloads</h3>
+              <p class="group-desc">Where files land and how many connections each transfer may open.</p>
+
+              <div class="pref-row">
+                <span class="pref-icon"><svg class="ic"><use href="#i-folder"/></svg></span>
+                <div class="pref-text">
+                  <div class="pref-title">Download location</div>
+                  <div class="pref-desc">New downloads are stored under this directory, grouped by category.</div>
+                </div>
+                <div class="pref-control">
+                  <input class="pref-input" id="set-dir" type="text" spellcheck="false" placeholder="~/Downloads/fetchline" />
+                  <button class="btn btn-tonal" id="set-dir-save" type="button">Save</button>
+                </div>
+              </div>
+
+              <div class="pref-row">
+                <span class="pref-icon"><svg class="ic"><use href="#i-category"/></svg></span>
+                <div class="pref-text">
+                  <div class="pref-title">Default connections</div>
+                  <div class="pref-desc">Segments opened per download when you do not pick a number.</div>
+                </div>
+                <div class="pref-control">
+                  <div class="segmented" id="set-connections" role="group" aria-label="Default connections">
+                    <button type="button" data-value="1">1</button>
+                    <button type="button" data-value="4">4</button>
+                    <button type="button" data-value="8">8</button>
+                    <button type="button" data-value="16">16</button>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <section class="settings-group">
+              <h3>Performance</h3>
+              <p class="group-desc">Global limits shared by every running transfer.</p>
+
+              <div class="pref-row">
+                <span class="pref-icon"><svg class="ic"><use href="#i-speed"/></svg></span>
+                <div class="pref-text">
+                  <div class="pref-title">
+                    Global speed limit
+                    <span class="chip" id="limit-chip">Unlimited</span>
+                  </div>
+                  <div class="pref-desc" id="limit-desc">Applied by the daemon across all active transfers.</div>
+                </div>
+                <div class="pref-control" style="min-width: 240px; flex: 1">
+                  <input class="slider" id="set-limit" type="range" min="0" max="60" step="1" value="0" aria-label="Global speed limit" />
+                </div>
+              </div>
+            </section>
+
+            <section class="settings-group">
+              <h3>Appearance</h3>
+              <div class="pref-row">
+                <span class="pref-icon"><svg class="ic"><use href="#i-palette"/></svg></span>
+                <div class="pref-text">
+                  <div class="pref-title">Theme</div>
+                  <div class="pref-desc">Material colour scheme for the whole window.</div>
+                </div>
+                <div class="pref-control">
+                  <div class="segmented" id="set-scheme" role="group" aria-label="Theme">
+                    <button type="button" data-value="dark">Dark</button>
+                    <button type="button" data-value="light">Light</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="pref-row">
+                <span class="pref-icon"><svg class="ic"><use href="#i-tune"/></svg></span>
+                <div class="pref-text">
+                  <div class="pref-title">Accent colour</div>
+                  <div class="pref-desc">Seeds the primary colour roles for the whole interface.</div>
+                </div>
+                <div class="pref-control">
+                  <div class="segmented" id="set-accent" role="group" aria-label="Accent colour">
+                    <button type="button" data-value="default">Sky</button>
+                    <button type="button" data-value="violet">Violet</button>
+                    <button type="button" data-value="aqua">Aqua</button>
+                    <button type="button" data-value="green">Green</button>
+                    <button type="button" data-value="rose">Rose</button>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <section class="settings-group">
+              <h3>System</h3>
+              <div class="pref-row">
+                <span class="pref-icon"><svg class="ic"><use href="#i-bell"/></svg></span>
+                <div class="pref-text">
+                  <div class="pref-title">Notifications <span class="tag-planned">Planned</span></div>
+                  <div class="pref-desc">Desktop notifications when a transfer finishes or fails. Not implemented yet.</div>
+                </div>
+                <div class="pref-control">
+                  <button class="switch" type="button" role="switch" aria-checked="false" disabled aria-label="Notifications"></button>
+                </div>
+              </div>
+
+              <div class="pref-row">
+                <span class="pref-icon"><svg class="ic"><use href="#i-power"/></svg></span>
+                <div class="pref-text">
+                  <div class="pref-title">Start at login <span class="tag-planned">Planned</span></div>
+                  <div class="pref-desc">Launch <code>fetchlined</code> when the session starts. Not implemented yet.</div>
+                </div>
+                <div class="pref-control">
+                  <button class="switch" type="button" role="switch" aria-checked="false" disabled aria-label="Start at login"></button>
+                </div>
+              </div>
+
+              <div class="pref-row">
+                <span class="pref-icon"><svg class="ic"><use href="#i-lock"/></svg></span>
+                <div class="pref-text">
+                  <div class="pref-title">Hide to tray <span class="tag-planned">Planned</span></div>
+                  <div class="pref-desc">Closing the window keeps the app running in the background. Not implemented yet.</div>
+                </div>
+                <div class="pref-control">
+                  <button class="switch" type="button" role="switch" aria-checked="false" disabled aria-label="Hide to tray"></button>
+                </div>
+              </div>
+            </section>
+
+            <section class="settings-group">
+              <h3>About</h3>
+              <div class="pref-row">
+                <span class="pref-icon"><svg class="ic"><use href="#i-info"/></svg></span>
+                <div class="pref-text">
+                  <div class="pref-title">Fetchline</div>
+                  <div class="pref-desc" id="about-desc">Linux-first download manager.</div>
+                </div>
+              </div>
+            </section>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- ===================== ADD DOWNLOAD SHEET ======================= -->
+    <div class="scrim" id="add-scrim" hidden>
+      <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="add-title">
+        <div class="sheet-handle"></div>
+        <div class="sheet-head">
+          <div class="sheet-titles">
+            <h2 class="sheet-title" id="add-title">Add download</h2>
+            <p class="sheet-sub">Paste a link. Fetchline probes it first and fills in what the server reports.</p>
+          </div>
+          <button class="ibtn" id="add-close" type="button" aria-label="Close">
+            <svg class="ic"><use href="#i-close"/></svg>
+          </button>
+        </div>
+
+        <form class="sheet-body" id="add-form">
+          <label class="field">
+            <span class="field-label">Download URL</span>
+            <input class="field-input" id="add-url" type="url" required placeholder="https://example.com/archive.iso" autocomplete="off" spellcheck="false" />
+            <span class="field-support" id="add-url-hint">
+              <svg class="ic" aria-hidden="true"><use href="#i-link"/></svg>
+              <span>Only http and https links are supported.</span>
             </span>
           </label>
-          <label class="setting-row">
-            <span>Speed limit</span>
-            <span class="segmented" id="seg-speed">
-              <button data-v="0" class="is-on">Off</button><button data-v="1048576">1 MiB/s</button><button data-v="5242880">5 MiB/s</button>
+
+          <label class="field">
+            <span class="field-label">File name</span>
+            <input class="field-input" id="add-filename" type="text" placeholder="Detected from the URL" autocomplete="off" spellcheck="false" />
+            <span class="field-support" id="add-file-hint">
+              <svg class="ic" aria-hidden="true"><use href="#i-info"/></svg>
+              <span>Leave empty to use the server’s name.</span>
             </span>
           </label>
-          <label class="setting-row">
-            <span><span class="setting-name">Verify SHA-256</span><span class="setting-sub">Check integrity when known</span></span>
-            <button class="switch" id="sw-verify" role="switch" aria-checked="false"><span class="knob"></span></button>
-          </label>
-          <label class="setting-row">
-            <span><span class="setting-name">Start at login</span><span class="setting-sub">Launch daemon with your session</span></span>
-            <button class="switch" id="sw-autostart" role="switch" aria-checked="true"><span class="knob"></span></button>
-          </label>
-        </div>
-        <div class="settings-card">
-          <h2>Appearance</h2>          <label class="setting-row">
-            <span>Theme</span>
-            <span class="segmented" id="seg-theme">
-              <button data-v="system" class="is-on">System</button><button data-v="light">Light</button><button data-v="dark">Dark</button>
+
+          <label class="field">
+            <span class="field-label">Destination</span>
+            <input class="field-input" id="add-dest" type="text" placeholder="~/Downloads/fetchline" autocomplete="off" spellcheck="false" />
+            <span class="field-support">
+              <svg class="ic" aria-hidden="true"><use href="#i-folder"/></svg>
+              <span>Category subfolders are created inside it.</span>
             </span>
           </label>
-          <p class="backend-note" id="backend-note"></p>
+
+          <div style="display: flex; gap: 16px; flex-wrap: wrap">
+            <label class="field" style="flex: 1; min-width: 200px">
+              <span class="field-label">Category</span>
+              <span class="select-wrap">
+                <select class="field-input" id="add-category">
+                  <option value="Other">Other</option>
+                  <option value="Video">Video</option>
+                  <option value="Music">Music</option>
+                  <option value="Images">Images</option>
+                  <option value="Documents">Documents</option>
+                  <option value="Applications">Applications</option>
+                  <option value="Archives">Archives</option>
+                  <option value="ISO">ISO</option>
+                </select>
+                <svg class="ic"><use href="#i-chevron-down"/></svg>
+              </span>
+            </label>
+
+            <div class="field" style="flex: 1; min-width: 220px">
+              <span class="field-label">Connections</span>
+              <div class="segmented" id="add-connections" role="group" aria-label="Connections">
+                <button type="button" data-value="1">1</button>
+                <button type="button" data-value="4">4</button>
+                <button type="button" data-value="8" aria-pressed="true">8</button>
+                <button type="button" data-value="16">16</button>
+              </div>
+              <span class="field-support">
+                <svg class="ic" aria-hidden="true"><use href="#i-info"/></svg>
+                <span>Segments fetched in parallel. Servers without Range support get 1.</span>
+              </span>
+            </div>
+          </div>
+        </form>
+
+        <div class="sheet-actions">
+          <span class="spacer"></span>
+          <button class="btn btn-text" id="add-cancel" type="button">Cancel</button>
+          <button class="btn btn-filled btn-primary-xl" id="add-start" type="submit" form="add-form">
+            <svg class="ic" aria-hidden="true"><use href="#i-download"/></svg>
+            Start download
+          </button>
         </div>
-      </section>
-    </main>
-  </div>
-</div>
+      </div>
+    </div>
 
-<div class="scrim" id="scrim" hidden></div>
-<div class="sheet" id="sheet-add" role="dialog" aria-modal="true" aria-labelledby="sheet-title" hidden>
-  <div class="handle"></div>
-  <h2 id="sheet-title">Add download</h2>
-  <label class="field">
-    <span>URLs, one per line (max 100)</span>
-    <textarea id="add-urls" rows="4" placeholder="https://example.com/file.iso"></textarea>
-  </label>
-  <div class="sheet-row">
-    <label class="field inline">
-      <span>Connections</span>
-      <span class="segmented small" id="seg-add-conn">
-        <button data-v="1">1</button><button data-v="8" class="is-on">8</button><button data-v="16">16</button>
-      </span>
-    </label>
-  </div>
-  <div class="sheet-actions">
-    <button class="btn text" id="add-cancel">Cancel</button>
-    <button class="btn filled" id="add-confirm">Queue</button>
-  </div>
-</div>
+    <!-- ===================== DETAIL SHEET ============================= -->
+    <div class="scrim" id="detail-scrim" hidden>
+      <div class="sheet sheet-wide" role="dialog" aria-modal="true" aria-labelledby="detail-title">
+        <div class="sheet-handle"></div>
+        <div class="sheet-head">
+          <div class="sheet-titles">
+            <h2 class="sheet-title" id="detail-title">Download</h2>
+            <p class="sheet-sub" id="detail-sub"></p>
+          </div>
+          <button class="ibtn" id="detail-close" type="button" aria-label="Close">
+            <svg class="ic"><use href="#i-close"/></svg>
+          </button>
+        </div>
 
-<div class="snackbar" id="snackbar" hidden></div>
+        <div class="sheet-body">
+          <div class="detail-top">
+            <div class="m-ring" id="detail-ring">
+              <svg viewBox="0 0 120 120">
+                <circle class="track" cx="60" cy="60" r="52"></circle>
+                <circle class="arc" cx="60" cy="60" r="52" id="detail-arc"></circle>
+              </svg>
+              <div class="m-ring-center">
+                <span class="m-ring-value" id="detail-pct">—</span>
+                <span class="m-ring-caption">Progress</span>
+              </div>
+            </div>
+            <div class="detail-facts" id="detail-facts"></div>
+          </div>
 
-<script src="api.js"></script>
-<script src="app.js"></script>
-</body>
+          <div id="detail-blocks"></div>
+        </div>
+
+        <div class="sheet-actions" id="detail-actions"></div>
+      </div>
+    </div>
+
+    <div class="snackbar" id="snackbar" hidden role="status">
+      <span id="snack-text"></span>
+      <button type="button" id="snack-action" hidden></button>
+    </div>
+
+    <script src="api.js"></script>
+    <script src="app.js"></script>
+  </body>
 </html>

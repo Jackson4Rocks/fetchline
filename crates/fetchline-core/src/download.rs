@@ -112,11 +112,17 @@ impl Engine {
         Ok(state)
     }
 
-    /// Resume from a previously saved state file.
-    pub fn resume(&self, state_path: &Path) -> Result<DownloadState, String> {
+    /// Resume from a previously saved state file. `sha256` is the expected
+    /// digest recorded when the download was queued (state files do not
+    /// carry it, because verification is a queue-level concern).
+    pub fn resume(&self, state_path: &Path, sha256: Option<&str>) -> Result<DownloadState, String> {
         let raw = fs::read_to_string(state_path).map_err(|e| e.to_string())?;
         let mut state: DownloadState = serde_json::from_str(&raw).map_err(|e| e.to_string())?;
         state.validate()?;
+        let expected = state
+            .sha256
+            .clone()
+            .or_else(|| sha256.map(|s| s.to_string()));
         // Revalidate freshness: restart instead of stitching stale bytes.
         let probe = self.probe(&state.url)?;
         if probe.total_bytes != state.total_bytes || probe.etag != state.etag {
@@ -131,6 +137,7 @@ impl Engine {
                 probe.supports_ranges,
             );
         }
+        state.sha256 = expected;
         let output = PathBuf::from(state.output.clone());
         self.run_segments(&state.url.clone(), &output, &mut state)?;
         let sha = state.sha256.clone();
@@ -469,6 +476,41 @@ mod integration {
         let _ = server.wait();
     }
 
+    /// Queue-level verification: the engine must hash the finished file and
+    /// fail the transfer when the digest does not match.
+    #[test]
+    fn sha256_verified_on_completion() {
+        use sha2::{Digest, Sha256};
+        let port = 18770;
+        let size = 131_072usize;
+        let mut server = start_server(port, size);
+        wait_ready(port);
+        let dir = std::env::temp_dir().join("fetchline-m1");
+        let _ = fs::create_dir_all(&dir);
+        let content: Vec<u8> = (0..size).map(|i| (i % 256) as u8).collect();
+        let mut hasher = Sha256::new();
+        hasher.update(&content);
+        let expected = format!("{:x}", hasher.finalize());
+        let url = format!("http://127.0.0.1:{port}/file.bin");
+
+        let good = dir.join("sha-good.bin");
+        let _ = fs::remove_file(&good);
+        Engine::new().unwrap().download(&url, &good, 4, Some(&expected)).unwrap();
+        let _ = fs::remove_file(&good);
+
+        let bad = dir.join("sha-bad.bin");
+        let _ = fs::remove_file(&bad);
+        let err = Engine::new()
+            .unwrap()
+            .download(&url, &bad, 4, Some(&"0".repeat(64)))
+            .unwrap_err();
+        assert!(err.contains("sha256 mismatch"), "got: {err}");
+        let _ = fs::remove_file(&bad);
+        let _ = fs::remove_file(state_path_for(&bad));
+        server.kill().ok();
+        let _ = server.wait();
+    }
+
     #[test]
     fn state_snapshot_round_trips() {
         use crate::segments::plan;
@@ -527,7 +569,7 @@ mod integration {
         let raw = serde_json::to_string(&state).unwrap();
         fs::write(state_path_for(&out), raw).unwrap();
         // Resume must finish seg1 and verify the whole file.
-        let resumed = engine.resume(&state_path_for(&out)).unwrap();
+        let resumed = engine.resume(&state_path_for(&out), None).unwrap();
         assert!(resumed.is_complete());
         let data = fs::read(&out).unwrap();
         assert!(data.iter().enumerate().all(|(i, b)| *b == (i % 256) as u8));
@@ -561,7 +603,7 @@ mod integration {
         let partial: DownloadState =
             serde_json::from_str(&fs::read_to_string(&sp).unwrap()).unwrap();
         assert!(partial.validate().is_ok() && !partial.is_complete());
-        let done = Engine::new().unwrap().resume(&sp).unwrap();
+        let done = Engine::new().unwrap().resume(&sp, None).unwrap();
         assert!(done.is_complete());
         let data = fs::read(dir.join("paused.bin")).unwrap();
         assert!(data.iter().enumerate().all(|(i, b)| *b == (i % 256) as u8));

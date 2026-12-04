@@ -54,10 +54,22 @@ pub fn category_for(filename: &str) -> &'static str {
     }
 }
 
-/// Resolve `<base>/fetchline/<Category>/<filename>`, unique-ifying with
-/// `name (1).ext` when the path already exists.
-pub fn resolve_output(base: &Path, filename: &str) -> PathBuf {
-    let dir = base.join(APP_DIR).join(category_for(filename));
+/// Reduce a user- or header-supplied name to a safe filename: keep the
+/// final path segment, drop control characters. `None` when nothing
+/// usable remains (empty, `.`, `..`), so callers can fall back.
+pub fn sanitize_filename(raw: &str) -> Option<String> {
+    let last = raw.rsplit(['/', '\\']).next().unwrap_or(raw);
+    let cleaned: String = last.chars().filter(|c| !c.is_control()).collect();
+    let cleaned = cleaned.trim();
+    if cleaned.is_empty() || cleaned == "." || cleaned == ".." {
+        return None;
+    }
+    Some(cleaned.to_string())
+}
+
+/// Resolve `<dir>/<filename>`, unique-ifying with `name (1).ext` when the
+/// path already exists.
+pub fn resolve_in(dir: &Path, filename: &str) -> PathBuf {
     let mut candidate = dir.join(filename);
     if !candidate.exists() {
         return candidate;
@@ -77,6 +89,12 @@ pub fn resolve_output(base: &Path, filename: &str) -> PathBuf {
     candidate
 }
 
+/// Resolve `<base>/fetchline/<Category>/<filename>`, unique-ifying with
+/// `name (1).ext` when the path already exists.
+pub fn resolve_output(base: &Path, filename: &str) -> PathBuf {
+    resolve_in(&base.join(APP_DIR).join(category_for(filename)), filename)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -91,6 +109,17 @@ mod tests {
         assert_eq!(category_for("a.iso"), "ISO");
         assert_eq!(category_for("a.png"), "Images");
         assert_eq!(category_for("noext"), "Other");
+    }
+
+    #[test]
+    fn sanitizes_filenames() {
+        assert_eq!(sanitize_filename("linux.iso").as_deref(), Some("linux.iso"));
+        assert_eq!(sanitize_filename("../../etc/passwd").as_deref(), Some("passwd"));
+        assert_eq!(sanitize_filename("a\\b\\c.zip").as_deref(), Some("c.zip"));
+        assert_eq!(sanitize_filename("/").as_deref(), None);
+        assert_eq!(sanitize_filename("..").as_deref(), None);
+        assert_eq!(sanitize_filename(" . ").as_deref(), None);
+        assert_eq!(sanitize_filename("bad\u{7}name.tar").as_deref(), Some("badname.tar"));
     }
 
     #[test]

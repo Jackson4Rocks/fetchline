@@ -23,11 +23,17 @@ pub struct Download {
     pub connections: u64,
     pub error: Option<String>,
     pub scheduled_at: Option<i64>,
+    /// Expected SHA-256 hex digest; verified by the engine on completion.
+    pub sha256: Option<String>,
 }
 
 pub struct Store {
     conn: Connection,
 }
+
+/// Column list shared by every read query.
+const COLS: &str =
+    "id, url, output, filename, status, total_bytes, downloaded_bytes, connections, error, scheduled_at, sha256";
 
 impl Store {
     /// Open (creating parents, tables) at `path`.
@@ -49,6 +55,7 @@ impl Store {
                 connections INTEGER NOT NULL DEFAULT 8,
                 error TEXT,
                 scheduled_at INTEGER,
+                sha256 TEXT,
                 created_at INTEGER NOT NULL,
                 updated_at INTEGER NOT NULL
             );
@@ -59,6 +66,8 @@ impl Store {
             );",
         )
         .map_err(|e| e.to_string())?;
+        // Databases created before the verification column: add it in place.
+        let _ = conn.execute("ALTER TABLE downloads ADD COLUMN sha256 TEXT", []);
         Ok(Self { conn })
     }
 
@@ -77,13 +86,14 @@ impl Store {
         filename: &str,
         connections: u64,
         scheduled_at: Option<i64>,
+        sha256: Option<&str>,
     ) -> Result<i64, String> {
         let now = Self::now();
         self.conn
             .execute(
-                "INSERT INTO downloads (url, output, filename, status, connections, scheduled_at, created_at, updated_at)
-                 VALUES (?1, ?2, ?3, 'queued', ?4, ?5, ?6, ?6)",
-                params![url, output, filename, connections as i64, scheduled_at, now],
+                "INSERT INTO downloads (url, output, filename, status, connections, scheduled_at, sha256, created_at, updated_at)
+                 VALUES (?1, ?2, ?3, 'queued', ?4, ?5, ?6, ?7, ?7)",
+                params![url, output, filename, connections as i64, scheduled_at, sha256, now],
             )
             .map_err(|e| e.to_string())?;
         Ok(self.conn.last_insert_rowid())
@@ -104,7 +114,11 @@ impl Store {
 
     pub fn get(&self, id: i64) -> Result<Option<Download>, String> {
         self.conn
-            .query_row("SELECT id, url, output, filename, status, total_bytes, downloaded_bytes, connections, error, scheduled_at FROM downloads WHERE id = ?1", params![id], row_to_download)
+            .query_row(
+                &format!("SELECT {COLS} FROM downloads WHERE id = ?1"),
+                params![id],
+                row_to_download,
+            )
             .optional()
             .map_err(|e| e.to_string())
     }
@@ -112,13 +126,19 @@ impl Store {
     pub fn list(&self, status: Option<&str>) -> Result<Vec<Download>, String> {
         let mut out = Vec::new();
         if let Some(s) = status {
-            let mut stmt = self.conn.prepare("SELECT id, url, output, filename, status, total_bytes, downloaded_bytes, connections, error, scheduled_at FROM downloads WHERE status = ?1 ORDER BY id").map_err(|e| e.to_string())?;
+            let mut stmt = self
+                .conn
+                .prepare(&format!("SELECT {COLS} FROM downloads WHERE status = ?1 ORDER BY id"))
+                .map_err(|e| e.to_string())?;
             let rows = stmt.query_map(params![s], row_to_download).map_err(|e| e.to_string())?;
             for r in rows {
                 out.push(r.map_err(|e| e.to_string())?);
             }
         } else {
-            let mut stmt = self.conn.prepare("SELECT id, url, output, filename, status, total_bytes, downloaded_bytes, connections, error, scheduled_at FROM downloads ORDER BY id").map_err(|e| e.to_string())?;
+            let mut stmt = self
+                .conn
+                .prepare(&format!("SELECT {COLS} FROM downloads ORDER BY id"))
+                .map_err(|e| e.to_string())?;
             let rows = stmt.query_map([], row_to_download).map_err(|e| e.to_string())?;
             for r in rows {
                 out.push(r.map_err(|e| e.to_string())?);
@@ -130,7 +150,12 @@ impl Store {
     /// Downloads due to run: queued with no future schedule.
     pub fn due(&self) -> Result<Vec<Download>, String> {
         let now = Self::now();
-        let mut stmt = self.conn.prepare("SELECT id, url, output, filename, status, total_bytes, downloaded_bytes, connections, error, scheduled_at FROM downloads WHERE status = 'queued' AND (scheduled_at IS NULL OR scheduled_at <= ?1) ORDER BY id").map_err(|e| e.to_string())?;
+        let mut stmt = self
+            .conn
+            .prepare(&format!(
+                "SELECT {COLS} FROM downloads WHERE status = 'queued' AND (scheduled_at IS NULL OR scheduled_at <= ?1) ORDER BY id"
+            ))
+            .map_err(|e| e.to_string())?;
         let rows = stmt.query_map(params![now], row_to_download).map_err(|e| e.to_string())?;
         let mut out = Vec::new();
         for r in rows {
@@ -228,6 +253,7 @@ fn row_to_download(r: &rusqlite::Row) -> rusqlite::Result<Download> {
         connections: r.get::<_, i64>(7)? as u64,
         error: r.get(8)?,
         scheduled_at: r.get(9)?,
+        sha256: r.get(10)?,
     })
 }
 
@@ -244,7 +270,10 @@ mod tests {
     #[test]
     fn lifecycle() {
         let s = tmp_db("lifecycle");
-        let id = s.add("http://x/f.zip", "/tmp/f.zip", "f.zip", 8, None).unwrap();
+        let sha = "a".repeat(64);
+        let id = s
+            .add("http://x/f.zip", "/tmp/f.zip", "f.zip", 8, None, Some(sha.as_str()))
+            .unwrap();
         assert!(s.exists_live("http://x/f.zip").unwrap());
         s.set_status(id, ACTIVE, None).unwrap();
         s.set_progress(id, 50, Some(100)).unwrap();
@@ -252,6 +281,7 @@ mod tests {
         assert_eq!(d.status, ACTIVE);
         assert_eq!(d.downloaded_bytes, 50);
         assert_eq!(d.total_bytes, Some(100));
+        assert_eq!(d.sha256.as_deref(), Some(sha.as_str()));
         s.set_status(id, FAILED, Some("boom")).unwrap();
         assert!(s.retry(id).unwrap());
         assert_eq!(s.get(id).unwrap().unwrap().status, QUEUED);
@@ -265,8 +295,8 @@ mod tests {
     fn due_and_remove() {
         let s = tmp_db("due");
         let future = Store::now() + 3600;
-        s.add("http://x/a", "/tmp/a", "a", 8, Some(future)).unwrap();
-        let id = s.add("http://x/b", "/tmp/b", "b", 8, None).unwrap();
+        s.add("http://x/a", "/tmp/a", "a", 8, Some(future), None).unwrap();
+        let id = s.add("http://x/b", "/tmp/b", "b", 8, None, None).unwrap();
         let due = s.due().unwrap();
         assert_eq!(due.len(), 1);
         assert_eq!(due[0].url, "http://x/b");

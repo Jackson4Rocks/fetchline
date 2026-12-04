@@ -14,13 +14,41 @@ fn dl_list(status: Option<String>) -> Result<Value, String> {
 }
 
 #[tauri::command]
-fn dl_add(urls: Vec<String>, connections: u64) -> Result<Value, String> {
-    proxy::cmd_add(urls, connections)
+fn dl_add(
+    urls: Vec<String>,
+    connections: Option<u64>,
+    dir: Option<String>,
+    category: Option<String>,
+    filename: Option<String>,
+    sha256: Option<String>,
+) -> Result<Value, String> {
+    let opts = proxy::AddOptions { dir, category, filename, sha256, scheduled_at: None };
+    proxy::cmd_add(urls, connections, opts)
 }
 
 #[tauri::command]
 fn dl_act(action: String, id: i64) -> Result<Value, String> {
     proxy::cmd_act(&action, id)
+}
+
+#[tauri::command]
+fn dl_probe(url: String) -> Result<Value, String> {
+    proxy::cmd_probe(url)
+}
+
+#[tauri::command]
+fn dl_detail(id: i64) -> Result<Value, String> {
+    proxy::cmd_detail(id)
+}
+
+#[tauri::command]
+fn dl_settings() -> Result<Value, String> {
+    proxy::cmd_settings()
+}
+
+#[tauri::command]
+fn dl_set_setting(key: String, value: String) -> Result<Value, String> {
+    proxy::cmd_set_setting(key, value)
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -30,7 +58,15 @@ pub fn run() {
             ensure_daemon(&app.handle().clone());
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![dl_list, dl_add, dl_act])
+        .invoke_handler(tauri::generate_handler![
+            dl_list,
+            dl_add,
+            dl_act,
+            dl_probe,
+            dl_detail,
+            dl_settings,
+            dl_set_setting
+        ])
         .run(tauri::generate_context!())
         .expect("error while running fetchline");
 }

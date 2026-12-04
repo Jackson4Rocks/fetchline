@@ -19,7 +19,7 @@ Commit style: Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:`,
 
 ## M1 — Core engine (v0.1.0) — done
 
-`crates/fetchline-core/` — 15 tests pass (`cargo test -p fetchline-core`).
+`crates/fetchline-core/` — 29 tests pass (`cargo test --workspace`).
 
 - [x] HEAD probe: length, `Accept-Ranges`, filename from `Content-Disposition`
 - [x] Segmented GET 1–16 parts, `Range` requests, preallocated file + offset writes
@@ -44,29 +44,30 @@ status/clear/list/shutdown. Socket `0600`, 1 MiB cap.
 - [x] Batch add (100 URLs), schedule-at, retry-failed
 - [x] Categories: Video/Music/Images/Docs/Apps/Archives/ISO/Other under
       `~/Downloads/fetchline/`, respect `XDG_DOWNLOAD_DIR`
-- [x] CLI: `fetchline add/list/pause/resume/cancel/clear/info`
+- [x] CLI: `add/list/info/status/pause/resume/cancel/retry/rm/clear/shutdown`
+      with ASCII logo start-up screen, colour (`NO_COLOR`, `--no-color`),
+      width-aware tables, in-place `list --watch`, exit codes 0/1/2
 - [x] Unix-socket IPC `~/.local/share/fetchline/control.sock` (`0600`),
       1MB cap, action envelope `{action, id, ...}`
-
-- [ ] SQLite schema: downloads, resume jobs, settings (`rusqlite` bundled)
-- [ ] States: queued → active → paused → completed / failed / cancelled
-- [ ] Batch add (100 URLs), schedule-at, retry-failed
-- [ ] Categories: Video/Music/Images/Docs/Apps/Archives/ISO/Other under
-      `~/Downloads/fetchline/`, respect `XDG_DOWNLOAD_DIR`
-- [ ] CLI: `fetchline add/list/pause/resume/cancel/clear/info`
-- [ ] Unix-socket IPC `~/.local/share/fetchline/control.sock` (`0600`),
-      1MB cap, action envelope `{action, id, ...}`
+- [x] Daemon-side `speedBps` (EMA) + `domain`/`category`/`sha256` in rows
 
 Accept: reboot survives queue, CLI controls daemon, socket perms `0600`.
 
-## M3 — Desktop UI (v0.3.0)
+## M3 — Desktop UI (v0.3.0) — in progress
 
-`ui/` — plain HTML/CSS/JS, three windows only.
+`ui/` — plain HTML/CSS/JS, dark "space" palette shared with the CLI.
 
-- [ ] `main`: library, search/sort/filter, progress, speed/ETA, tray
-- [ ] `add-download`: single + batch paste
-- [ ] `detail`: per-connection bars, log, verify status
-- [ ] `settings`: connections, speed limit, categories, autostart
+- [x] `main`: sidebar (Overview / All / Active / Queued / Completed /
+      Failed / Categories / Settings), search, stats row, list with
+      filename, source, progress, speed, size, ETA, status + actions
+- [x] `add-download`: URL with live HEAD probe, filename, destination,
+      category, connections
+- [x] `detail`: file info, progress, per-segment bars, speed, ETA,
+      SHA-256 verification state, session log
+- [x] `settings`: download location, default connections, global speed
+      limit (persisted daemon-side); unplanned items marked `Planned`
+- [x] Honest backend state: no mock data — a failed daemon call shows
+      "backend unavailable" instead of invented numbers
 - [ ] Theme follows system, notifications, start-at-login, hide-to-tray
 
 Accept: all CLI ops doable in GUI, close hides to tray, quit from tray only.

@@ -23,16 +23,76 @@ pub fn cmd_list(status: Option<String>) -> Result<Value, String> {
     forward(&req)
 }
 
-pub fn cmd_add(urls: Vec<String>, connections: u64) -> Result<Value, String> {
+/// Optional fields every client may send with `add`.
+#[derive(Debug, Default, Clone, serde::Serialize)]
+pub struct AddOptions {
+    /// Destination directory (absolute).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub dir: Option<String>,
+    /// Category directory name (`Video`, `ISO`, ...).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub category: Option<String>,
+    /// Filename override; sanitized by the daemon before use.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub filename: Option<String>,
+    /// Expected SHA-256 hex digest, verified on completion.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sha256: Option<String>,
+    /// Start time, unix seconds.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub scheduled_at: Option<i64>,
+}
+
+pub fn cmd_add(
+    urls: Vec<String>,
+    connections: Option<u64>,
+    opts: AddOptions,
+) -> Result<Value, String> {
     if urls.is_empty() || urls.len() > 100 {
         return Err("add needs 1-100 urls".into());
     }
     let mut results = Vec::new();
     for url in urls {
-        let req = serde_json::json!({"action": "add", "url": url, "connections": connections.clamp(1, 16)});
+        let mut req = serde_json::json!({"action": "add", "url": url});
+        if let Some(c) = connections {
+            req["connections"] = c.clamp(1, 16).into();
+        }
+        if let Some(v) = &opts.dir {
+            req["dir"] = v.as_str().into();
+        }
+        if let Some(v) = &opts.category {
+            req["category"] = v.as_str().into();
+        }
+        if let Some(v) = &opts.filename {
+            req["filename"] = v.as_str().into();
+        }
+        if let Some(v) = &opts.sha256 {
+            req["sha256"] = v.as_str().into();
+        }
+        if let Some(v) = opts.scheduled_at {
+            req["scheduled_at"] = v.into();
+        }
         results.push(forward(&req)?);
     }
     Ok(Value::Array(results))
+}
+
+/// HEAD-probe a URL without queueing it (filename, size, range support).
+pub fn cmd_probe(url: String) -> Result<Value, String> {
+    forward(&serde_json::json!({"action": "probe", "url": url}))
+}
+
+/// Full detail for one transfer, including per-segment progress.
+pub fn cmd_detail(id: i64) -> Result<Value, String> {
+    forward(&serde_json::json!({"action": "detail", "id": id}))
+}
+
+pub fn cmd_settings() -> Result<Value, String> {
+    forward(&serde_json::json!({"action": "settings"}))
+}
+
+pub fn cmd_set_setting(key: String, value: String) -> Result<Value, String> {
+    forward(&serde_json::json!({"action": "set_setting", "key": key, "value": value}))
 }
 
 pub fn cmd_act(action: &str, id: i64) -> Result<Value, String> {
@@ -49,12 +109,22 @@ mod tests {
 
     #[test]
     fn add_validates_batch_size() {
-        assert!(cmd_add(vec![], 8).is_err());
-        assert!(cmd_add(vec!["x".into(); 101], 8).is_err());
+        let opts = AddOptions::default();
+        assert!(cmd_add(vec![], Some(8), opts.clone()).is_err());
+        assert!(cmd_add(vec!["x".into(); 101], Some(8), opts.clone()).is_err());
+        // No connections requested: the daemon falls back to the default.
+        assert!(cmd_add(vec![], None, opts).is_err());
     }
 
     #[test]
     fn act_rejects_unknown() {
         assert!(cmd_act("explode", 1).is_err());
+    }
+
+    #[test]
+    fn add_options_serialize_cleanly() {
+        let opts = AddOptions { dir: Some("/tmp".into()), ..AddOptions::default() };
+        let v = serde_json::to_value(&opts).unwrap();
+        assert_eq!(v, serde_json::json!({"dir": "/tmp"}));
     }
 }

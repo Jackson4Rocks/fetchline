@@ -801,6 +801,7 @@ name = "fetchline"
 version = "0.1.0"
 dependencies = [
  "fetchline-core",
+ "libc",
  "serde_json",
 ]
 
